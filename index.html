@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnonimuZ</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  width:100%;height:100%;min-height:100vh;background:#000;color:#00ff41;
+  font-family:'Share Tech Mono',monospace;overflow:hidden
+}
+canvas#matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.16}
+.overlay{
+  position:fixed;inset:0;z-index:1;
+  background:radial-gradient(ellipse 80% 80% at 50% 50%, rgba(0,10,0,.55) 0%, rgba(0,0,0,.96) 100%)
+}
+.scanline{
+  position:fixed;top:0;left:0;right:0;height:2px;background:rgba(0,255,65,.06);
+  animation:scanDown 7s linear infinite;z-index:5;pointer-events:none
+}
+@keyframes scanDown{from{top:0}to{top:100%}}
+.page{
+  position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center
+}
+.container{
+  width:390px;display:flex;flex-direction:column;align-items:center;
+  animation:fadeIn 1s ease forwards
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+.logo-wrap{text-align:center;margin-bottom:34px}
+.logo-image{
+  width:118px;height:118px;object-fit:cover;border-radius:18px;display:block;
+  margin:0 auto 16px;border:1px solid rgba(0,255,65,.18);
+  box-shadow:0 0 20px rgba(0,255,65,.08)
+}
+.logo-fallback{
+  width:118px;height:118px;margin:0 auto 16px;display:none;align-items:center;justify-content:center;
+  border:1px solid rgba(0,255,65,.18);border-radius:18px;color:#00ff41;font-family:'Orbitron',monospace;
+  font-size:52px;box-shadow:0 0 20px rgba(0,255,65,.08)
+}
+.logo-title{
+  font-family:'Orbitron',monospace;font-weight:900;font-size:34px;letter-spacing:4px;
+  color:#00ff41;text-shadow:0 0 12px rgba(0,255,65,.4);line-height:1
+}
+.logo-sub{
+  margin-top:8px;font-size:9px;letter-spacing:7px;color:#1e4f26
+}
+.logo-line{
+  width:120px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,255,65,.6),transparent);
+  margin:12px auto 0
+}
+.menu{width:100%;display:flex;flex-direction:column;gap:10px}
+.btn{
+  width:100%;background:transparent;border:1px solid rgba(0,255,65,.3);color:#00cc33;
+  font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:3px;padding:15px 20px;cursor:pointer;
+  text-align:left;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden;transition:all .2s;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))
+}
+.btn::after{content:'';position:absolute;inset:0;background:rgba(0,255,65,0);transition:background .2s}
+.btn:hover{border-color:rgba(0,255,65,.75);color:#00ff41;text-shadow:0 0 8px rgba(0,255,65,.5)}
+.btn:hover::after{background:rgba(0,255,65,.06)}
+.btn-corner{position:absolute;top:4px;right:4px;width:7px;height:7px;border-top:1px solid rgba(0,255,65,.45);border-right:1px solid rgba(0,255,65,.45)}
+.btn-dot{position:absolute;bottom:5px;left:5px;width:3px;height:3px;border-radius:50%;background:rgba(0,255,65,.3)}
+.btn-muted{border-color:rgba(0,255,65,.12);color:#1e4a1e}
+.btn-muted:hover{border-color:rgba(0,255,65,.35);color:#009922;text-shadow:none}
+.status{
+  margin-top:28px;display:flex;align-items:center;gap:8px;font-size:9px;letter-spacing:4px;color:#1a4020
+}
+.dot{width:6px;height:6px;border-radius:50%;background:#00ff41;box-shadow:0 0 6px #00ff41;animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.corner{position:fixed;width:36px;height:36px;z-index:3}
+.c-tl{top:18px;left:18px;border-top:1px solid rgba(0,255,65,.25);border-left:1px solid rgba(0,255,65,.25)}
+.c-tr{top:18px;right:18px;border-top:1px solid rgba(0,255,65,.25);border-right:1px solid rgba(0,255,65,.25)}
+.c-bl{bottom:18px;left:18px;border-bottom:1px solid rgba(0,255,65,.25);border-left:1px solid rgba(0,255,65,.25)}
+.c-br{bottom:18px;right:18px;border-bottom:1px solid rgba(0,255,65,.25);border-right:1px solid rgba(0,255,65,.25)}
+.sys{position:fixed;font-size:9px;letter-spacing:2px;color:rgba(0,255,65,.1);z-index:3}
+.sys-tl{top:24px;left:62px}.sys-br{bottom:24px;right:62px}
+
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);z-index:20;display:none;
+  align-items:center;justify-content:center;padding:20px
+}
+.modal-backdrop.open{display:flex}
+.modal{
+  width:100%;max-width:450px;background:rgba(0,8,0,.94);border:1px solid rgba(0,255,65,.34);
+  box-shadow:0 0 25px rgba(0,255,65,.12), inset 0 0 30px rgba(0,255,65,.03);
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));
+  padding:22px;position:relative
+}
+.modal::before,.modal::after{content:'';position:absolute;width:12px;height:12px}
+.modal::before{top:6px;right:6px;border-top:1px solid rgba(0,255,65,.35);border-right:1px solid rgba(0,255,65,.35)}
+.modal::after{bottom:6px;left:6px;border-bottom:1px solid rgba(0,255,65,.35);border-left:1px solid rgba(0,255,65,.35)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.modal-title{font-family:'Orbitron',monospace;font-size:18px;letter-spacing:3px;color:#00ff41}
+.close-btn{
+  width:34px;height:34px;background:transparent;border:1px solid rgba(0,255,65,.25);color:#00cc33;cursor:pointer;font-family:inherit
+}
+.close-btn:hover{border-color:rgba(0,255,65,.6);color:#00ff41}
+.field{margin-bottom:14px}
+.label{display:block;font-size:10px;letter-spacing:3px;color:#1fb94f;margin-bottom:7px}
+.input{
+  width:100%;background:rgba(0,0,0,.62);border:1px solid rgba(0,255,65,.2);color:#00ff41;padding:13px 14px;
+  outline:none;font-family:inherit;font-size:14px
+}
+.input:focus{border-color:rgba(0,255,65,.55);box-shadow:0 0 0 1px rgba(0,255,65,.08),0 0 18px rgba(0,255,65,.06)}
+.modal-text{font-size:11px;line-height:1.6;color:#2f8d45;margin-bottom:16px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.primary-btn,.secondary-btn{
+  width:100%;min-height:46px;font-family:inherit;letter-spacing:3px;font-size:11px;cursor:pointer;transition:.2s ease
+}
+.primary-btn{background:rgba(0,255,65,.08);border:1px solid rgba(0,255,65,.38);color:#00ff41}
+.primary-btn:hover{background:rgba(0,255,65,.15);border-color:rgba(0,255,65,.7)}
+.secondary-btn{background:transparent;border:1px solid rgba(0,255,65,.18);color:#1e7d34}
+.secondary-btn:hover{color:#00cc33;border-color:rgba(0,255,65,.38)}
+.result-box{
+  margin-top:16px;padding:12px;border:1px solid rgba(0,255,65,.18);background:rgba(0,0,0,.45);display:none
+}
+.result-box.show{display:block}
+.result-label{font-size:10px;letter-spacing:3px;color:#228d42;margin-bottom:8px}
+.result-link{
+  width:100%;background:transparent;border:none;color:#9dffb9;font-family:inherit;font-size:12px;word-break:break-all;outline:none
+}
+.check-row{
+  display:flex;align-items:center;gap:10px;margin-bottom:14px;color:#7edb94;font-size:12px;letter-spacing:2px
+}
+.check-row input{accent-color:#00ff41;width:16px;height:16px}
+.pass-wrap{display:none}
+.pass-wrap.show{display:block}
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);z-index:30;background:rgba(0,10,0,.92);
+  color:#9dffb9;border:1px solid rgba(0,255,65,.32);padding:10px 14px;font-size:11px;letter-spacing:2px;opacity:0;
+  pointer-events:none;transition:.25s ease
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:520px){
+  .container{width:min(390px,calc(100vw - 34px))}
+  .logo-title{font-size:28px}
+  .logo-sub{letter-spacing:4px}
+  .row{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="overlay"></div>
+<div class="scanline"></div>
+
+<div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div>
+<span class="sys sys-tl">SYS::ONLINE</span>
+<span class="sys sys-br">ENC::AES-256</span>
+
+<div class="page">
+  <div class="container">
+    <div class="logo-wrap">
+      <img src="anonimuz.jpg" alt="AnonimuZ icon" class="logo-image" id="logoImage">
+      <div class="logo-fallback" id="logoFallback">A</div>
+      <div class="logo-title">AnonimuZ</div>
+      <div class="logo-sub">SECURE · ANONYMOUS · ENCRYPTED</div>
+      <div class="logo-line"></div>
+    </div>
+
+    <div class="menu">
+      <button class="btn" id="openCreateBtn">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1.5" width="14" height="10" rx="1" stroke="#00cc33" stroke-width="1.1"/><path d="M5 11.5l3 2.5 3-2.5" stroke="#00cc33" stroke-width="1.1"/><line x1="4" y1="5.5" x2="12" y2="5.5" stroke="#00cc33" stroke-width="0.9" opacity="0.5"/><line x1="4" y1="8" x2="9" y2="8" stroke="#00cc33" stroke-width="0.9" opacity="0.5"/></svg>
+        СОЗДАТЬ ЧАТ<div class="btn-corner"></div><div class="btn-dot"></div>
+      </button>
+
+      <button class="btn" id="openJoinBtn">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h10" stroke="#00cc33" stroke-width="1.2" stroke-linecap="round"/><path d="M8 4l5 4-5 4" stroke="#00cc33" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="0.5" y="1" width="5" height="14" rx="0.5" stroke="#00cc33" stroke-width="0.9" opacity="0.3"/></svg>
+        ПРИСОЕДИНИТЬСЯ К ЧАТУ<div class="btn-corner"></div><div class="btn-dot"></div>
+      </button>
+
+      <button class="btn" id="openGeneralBtn">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="#00cc33" stroke-width="1.1"/><ellipse cx="8" cy="8" rx="2.5" ry="6.5" stroke="#00cc33" stroke-width="0.9" opacity="0.5"/><line x1="1.5" y1="6" x2="14.5" y2="6" stroke="#00cc33" stroke-width="0.9" opacity="0.4"/><line x1="1.5" y1="10" x2="14.5" y2="10" stroke="#00cc33" stroke-width="0.9" opacity="0.4"/></svg>
+        ОБЩИЙ ЧАТ<div class="btn-corner"></div><div class="btn-dot"></div>
+      </button>
+
+      <button class="btn btn-muted" id="supportBtn">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.1"/><path d="M8 7v4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="4.8" r="0.9" fill="currentColor"/></svg>
+        ПОДДЕРЖКА<div class="btn-corner"></div><div class="btn-dot"></div>
+      </button>
+    </div>
+
+    <div class="status"><div class="dot"></div>ЗАЩИЩЕНО · E2E · TOR READY</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="createModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="createTitle">СОЗДАТЬ ЧАТ</div>
+      <button class="close-btn" type="button" data-close="createModal">✕</button>
+    </div>
+    <div class="modal-text">Создай приватную комнату, укажи свой ник и выбери, нужен ли пароль для входа.</div>
+
+    <div class="field">
+      <label class="label" for="createNick">ТВОЙ НИК</label>
+      <input class="input" id="createNick" type="text" placeholder="например, ghost_user" maxlength="32">
+    </div>
+
+    <div class="field">
+      <label class="label" for="createRoomName">ИМЯ ЧАТА</label>
+      <input class="input" id="createRoomName" type="text" placeholder="например, private-room" maxlength="40">
+    </div>
+
+    <label class="check-row">
+      <input type="checkbox" id="needPassword">
+      НУЖЕН ПАРОЛЬ
+    </label>
+
+    <div class="field pass-wrap" id="passwordWrap">
+      <label class="label" for="createPassword">ПАРОЛЬ ЧАТА</label>
+      <input class="input" id="createPassword" type="password" placeholder="введи пароль">
+    </div>
+
+    <div class="row">
+      <button class="primary-btn" type="button" id="generateChatBtn">СГЕНЕРИРОВАТЬ</button>
+      <button class="secondary-btn" type="button" data-close="createModal">ОТМЕНА</button>
+    </div>
+
+    <div class="result-box" id="createResult">
+      <div class="result-label">ССЫЛКА ДЛЯ ВХОДА</div>
+      <input class="result-link" id="chatLinkOutput" readonly>
+      <div class="row" style="margin-top:12px">
+        <button class="primary-btn" type="button" id="copyLinkBtn">КОПИРОВАТЬ</button>
+        <button class="secondary-btn" type="button" id="openLinkBtn">ОТКРЫТЬ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="joinModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="joinTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="joinTitle">ВХОД В ЧАТ</div>
+      <button class="close-btn" type="button" data-close="joinModal">✕</button>
+    </div>
+    <div class="modal-text">Вставь ссылку-приглашение или идентификатор комнаты. Если чат защищён, пароль вводится уже при входе в комнату.</div>
+
+    <div class="field">
+      <label class="label" for="joinNick">ТВОЙ НИК</label>
+      <input class="input" id="joinNick" type="text" placeholder="например, shadow" maxlength="32">
+    </div>
+
+    <div class="field">
+      <label class="label" for="joinLink">ССЫЛКА ИЛИ ROOM ID</label>
+      <input class="input" id="joinLink" type="text" placeholder="https://... или room_xxxxx">
+    </div>
+
+    <div class="row">
+      <button class="primary-btn" type="button" id="joinChatBtn">ПРИСОЕДИНИТЬСЯ</button>
+      <button class="secondary-btn" type="button" data-close="joinModal">ОТМЕНА</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="generalModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="generalTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="generalTitle">ОБЩИЙ ЧАТ</div>
+      <button class="close-btn" type="button" data-close="generalModal">✕</button>
+    </div>
+    <div class="modal-text">В этот чат смогут зайти все. Укажи только ник и входи.</div>
+
+    <div class="field">
+      <label class="label" for="generalNick">ТВОЙ НИК</label>
+      <input class="input" id="generalNick" type="text" placeholder="например, user_01" maxlength="32">
+    </div>
+
+    <div class="row">
+      <button class="primary-btn" type="button" id="enterGeneralBtn">ВОЙТИ</button>
+      <button class="secondary-btn" type="button" data-close="generalModal">ОТМЕНА</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">ССЫЛКА СКОПИРОВАНА</div>
+
+<script>
+const canvas=document.getElementById('matrix');
+const ctx=canvas.getContext('2d');
+const fs=14;
+let W,H,cols,drops;
+
+function init(){
+  W=canvas.width=window.innerWidth;
+  H=canvas.height=window.innerHeight;
+  cols=Math.floor(W/fs);
+  drops=Array.from({length:cols},()=>Math.random()*-(H/fs));
+}
+init();
+window.addEventListener('resize', init);
+
+function draw(){
+  ctx.fillStyle='rgba(0,0,0,0.045)';
+  ctx.fillRect(0,0,W,H);
+  for(let i=0;i<cols;i++){
+    const y=drops[i]*fs;
+    const r=Math.random();
+    ctx.fillStyle=r>0.97?'#ffffff':r>0.6?'#00ff41':'#005515';
+    ctx.font=fs+'px Share Tech Mono';
+    ctx.fillText(Math.random()>0.5?'1':'0',i*fs,y);
+    if(y>H && Math.random()>0.975) drops[i]=0;
+    drops[i]+=0.45;
+  }
+}
+setInterval(draw,40);
+
+const baseChatUrl = () => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}chat.html`;
+const createModal=document.getElementById('createModal');
+const joinModal=document.getElementById('joinModal');
+const generalModal=document.getElementById('generalModal');
+const toast=document.getElementById('toast');
+
+document.getElementById('openCreateBtn').addEventListener('click',()=>openModal(createModal));
+document.getElementById('openJoinBtn').addEventListener('click',()=>openModal(joinModal));
+document.getElementById('openGeneralBtn').addEventListener('click',()=>openModal(generalModal));
+document.getElementById('supportBtn').addEventListener('click',()=>showToast('ПОДДЕРЖКА БУДЕТ СЛЕДУЮЩИМ ШАГОМ'));
+
+document.querySelectorAll('[data-close]').forEach(btn=>{
+  btn.addEventListener('click',()=>closeModal(document.getElementById(btn.dataset.close)));
+});
+
+[createModal,joinModal,generalModal].forEach(modal=>{
+  modal.addEventListener('click',(e)=>{ if(e.target===modal) closeModal(modal); });
+});
+
+document.addEventListener('keydown',(e)=>{
+  if(e.key==='Escape'){ closeModal(createModal); closeModal(joinModal); closeModal(generalModal); }
+});
+
+function openModal(modal){ modal.classList.add('open'); }
+function closeModal(modal){ modal.classList.remove('open'); }
+
+function slugify(value){
+  return value.toLowerCase().trim().replace(/[^a-z0-9а-яё_-]+/gi,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+}
+function makeId(length=8){
+  const chars='abcdefghijklmnopqrstuvwxyz0123456789';
+  let out='';
+  for(let i=0;i<length;i++) out+=chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function encodePass(pass){
+  return btoa(unescape(encodeURIComponent(pass)));
+}
+function showToast(text){
+  toast.textContent=text;
+  toast.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer=setTimeout(()=>toast.classList.remove('show'),1800);
+}
+
+document.getElementById('needPassword').addEventListener('change',(e)=>{
+  document.getElementById('passwordWrap').classList.toggle('show', e.target.checked);
+});
+
+document.getElementById('generateChatBtn').addEventListener('click',()=>{
+  const nick=document.getElementById('createNick').value.trim();
+  const roomName=document.getElementById('createRoomName').value.trim();
+  const needPass=document.getElementById('needPassword').checked;
+  const pass=document.getElementById('createPassword').value;
+
+  if(!nick){
+    showToast('ВВЕДИ НИК');
+    document.getElementById('createNick').focus();
+    return;
+  }
+  if(needPass && !pass){
+    showToast('ВВЕДИ ПАРОЛЬ');
+    document.getElementById('createPassword').focus();
+    return;
+  }
+
+  const safeRoom=slugify(roomName || 'private-chat');
+  const roomId=`${safeRoom}-${makeId(8)}`;
+  const url=new URL(baseChatUrl());
+  url.searchParams.set('room', roomId);
+  url.searchParams.set('nick', nick);
+  if(needPass){
+    url.searchParams.set('lock', '1');
+    url.searchParams.set('p', encodePass(pass));
+  }
+
+  document.getElementById('chatLinkOutput').value=url.toString();
+  document.getElementById('createResult').classList.add('show');
+});
+
+document.getElementById('copyLinkBtn').addEventListener('click',async()=>{
+  const output=document.getElementById('chatLinkOutput');
+  if(!output.value) return;
+  try{ await navigator.clipboard.writeText(output.value); }
+  catch{ output.select(); document.execCommand('copy'); }
+  showToast('ССЫЛКА СКОПИРОВАНА');
+});
+
+document.getElementById('openLinkBtn').addEventListener('click',()=>{
+  const link=document.getElementById('chatLinkOutput').value;
+  if(link) window.location.href=link;
+});
+
+document.getElementById('joinChatBtn').addEventListener('click',()=>{
+  const nick=document.getElementById('joinNick').value.trim();
+  const raw=document.getElementById('joinLink').value.trim();
+
+  if(!nick){
+    showToast('ВВЕДИ НИК');
+    document.getElementById('joinNick').focus();
+    return;
+  }
+  if(!raw){
+    showToast('ВСТАВЬ ССЫЛКУ ИЛИ ROOM ID');
+    document.getElementById('joinLink').focus();
+    return;
+  }
+
+  let finalUrl='';
+  if(/^https?:\/\//i.test(raw) || raw.startsWith('file:///')){
+    try{
+      const url=new URL(raw);
+      url.searchParams.set('nick', nick);
+      finalUrl=url.toString();
+    }catch{
+      showToast('НЕВЕРНАЯ ССЫЛКА');
+      return;
+    }
+  }else{
+    const url=new URL(baseChatUrl());
+    url.searchParams.set('room', raw);
+    url.searchParams.set('nick', nick);
+    finalUrl=url.toString();
+  }
+  window.location.href=finalUrl;
+});
+
+document.getElementById('enterGeneralBtn').addEventListener('click',()=>{
+  const nick=document.getElementById('generalNick').value.trim();
+  if(!nick){
+    showToast('ВВЕДИ НИК');
+    document.getElementById('generalNick').focus();
+    return;
+  }
+  const url=new URL(baseChatUrl());
+  url.searchParams.set('room','general-chat');
+  url.searchParams.set('nick', nick);
+  url.searchParams.set('title','Общий чат');
+  window.location.href=url.toString();
+});
+
+const logo = document.getElementById('logoImage');
+logo.addEventListener('error',()=>{
+  logo.style.display='none';
+  document.getElementById('logoFallback').style.display='flex';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AnonimuZ — Chat Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--green:#00ff41;--green2:#00cc33}
+html,body{
+  width:100%;height:100%;overflow:hidden;background:#000;color:var(--green);
+  font-family:'Share Tech Mono',monospace
+}
+#matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:.14}
+.overlay{
+  position:fixed;inset:0;z-index:1;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(0,40,0,.18), transparent 35%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, rgba(0,10,0,.45) 0%, rgba(0,0,0,.96) 100%)
+}
+.h-line{position:fixed;left:0;right:0;top:184px;height:1px;background:rgba(0,255,65,.14);z-index:2}
+.corner{position:fixed;width:36px;height:36px;z-index:3}
+.c-tl{top:14px;left:14px;border-top:1px solid rgba(0,255,65,.35);border-left:1px solid rgba(0,255,65,.35)}
+.c-tr{top:14px;right:14px;border-top:1px solid rgba(0,255,65,.35);border-right:1px solid rgba(0,255,65,.35)}
+.c-bl{bottom:14px;left:14px;border-bottom:1px solid rgba(0,255,65,.35);border-left:1px solid rgba(0,255,65,.35)}
+.c-br{bottom:14px;right:14px;border-bottom:1px solid rgba(0,255,65,.35);border-right:1px solid rgba(0,255,65,.35)}
+.sys{position:fixed;z-index:3;font-size:9px;letter-spacing:2px;color:rgba(0,255,65,.12)}
+.sys-tl{top:20px;left:50px}.sys-br{bottom:20px;right:50px}
+.page{position:relative;z-index:4;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.shell{width:min(1100px,100%);height:min(760px,calc(100vh - 56px));display:grid;grid-template-columns:290px 1fr;gap:18px}
+.panel,.chat{
+  position:relative;border:1px solid rgba(0,255,65,.18);background:rgba(0,8,0,.35);backdrop-filter:blur(2px)
+}
+.panel{
+  padding:22px 18px;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))
+}
+.logo-wrap{text-align:center;margin-bottom:24px}
+.logo-image{
+  width:86px;height:86px;object-fit:cover;border-radius:14px;display:block;margin:0 auto 14px;
+  border:1px solid rgba(0,255,65,.18)
+}
+.logo-fallback{
+  width:86px;height:86px;border-radius:14px;display:none;align-items:center;justify-content:center;margin:0 auto 14px;
+  border:1px solid rgba(0,255,65,.18);font-family:'Orbitron',monospace;font-size:40px
+}
+.logo-title{
+  font-family:'Orbitron',monospace;font-weight:900;letter-spacing:4px;font-size:30px;line-height:1;
+  color:var(--green);text-shadow:0 0 14px rgba(0,255,65,.35)
+}
+.logo-sub{margin-top:8px;font-size:9px;letter-spacing:5px;color:rgba(0,255,65,.28)}
+.logo-line{width:108px;height:1px;margin:12px auto 0;background:linear-gradient(90deg,transparent,rgba(0,255,65,.45),transparent)}
+.info-box{border:1px solid rgba(0,255,65,.14);padding:12px;margin-bottom:12px;background:rgba(0,0,0,.22)}
+.info-label{font-size:9px;letter-spacing:3px;color:rgba(0,255,65,.42);margin-bottom:8px}
+.info-value{color:#9effb8;font-size:13px;word-break:break-word}
+.nav-btn{
+  width:100%;min-height:48px;margin-bottom:10px;background:transparent;border:1px solid rgba(0,255,65,.22);color:var(--green2);
+  text-align:left;padding:0 16px;font-family:inherit;font-size:12px;letter-spacing:3px;cursor:pointer;position:relative;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))
+}
+.nav-btn:hover{border-color:rgba(0,255,65,.48);color:var(--green);background:rgba(0,255,65,.05)}
+.nav-btn::before{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-top:1px solid rgba(0,255,65,.38);border-right:1px solid rgba(0,255,65,.38)}
+.nav-btn::after{content:'';position:absolute;bottom:5px;left:5px;width:3px;height:3px;border-radius:50%;background:rgba(0,255,65,.28)}
+.status{margin-top:16px;display:flex;align-items:center;gap:8px;font-size:9px;letter-spacing:4px;color:rgba(0,255,65,.25)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s ease infinite}
+@keyframes pulse{50%{opacity:.3}}
+.chat{
+  display:grid;grid-template-rows:76px 1fr 86px;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));overflow:hidden
+}
+.chat-top{
+  border-bottom:1px solid rgba(0,255,65,.14);display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;gap:18px;background:rgba(0,12,0,.28)
+}
+.room-title{font-family:'Orbitron',monospace;font-size:20px;letter-spacing:3px;color:var(--green)}
+.room-meta{font-size:10px;letter-spacing:2px;color:rgba(0,255,65,.38);margin-top:6px}
+.top-right{display:flex;gap:10px;align-items:center}
+.mini{
+  min-height:38px;padding:0 14px;background:transparent;border:1px solid rgba(0,255,65,.2);color:#66ff92;
+  font-family:inherit;font-size:10px;letter-spacing:2px;cursor:pointer
+}
+.mini:hover{border-color:rgba(0,255,65,.45);background:rgba(0,255,65,.05)}
+.messages{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:min(78%,760px);border:1px solid rgba(0,255,65,.14);background:rgba(0,12,0,.28);padding:12px 14px 10px}
+.msg.self{align-self:flex-end;border-color:rgba(0,255,65,.28);background:rgba(0,255,65,.06)}
+.msg-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px}
+.msg-user{font-size:11px;letter-spacing:2px;color:#72ff9f}
+.msg-time{font-size:10px;letter-spacing:1px;color:rgba(0,255,65,.4)}
+.msg-text{color:#c6ffd6;font-size:14px;line-height:1.55;word-break:break-word}
+.msg-status{margin-top:8px;font-size:10px;letter-spacing:2px;color:rgba(0,255,65,.35);text-align:right}
+.chat-bottom{
+  border-top:1px solid rgba(0,255,65,.14);padding:16px 18px;background:rgba(0,10,0,.3);display:grid;grid-template-columns:1fr 150px;gap:12px
+}
+.chat-input{
+  width:100%;height:54px;background:rgba(0,0,0,.45);border:1px solid rgba(0,255,65,.2);color:var(--green);
+  padding:0 16px;outline:none;font-family:inherit;font-size:14px
+}
+.chat-input:focus{border-color:rgba(0,255,65,.48);box-shadow:0 0 0 1px rgba(0,255,65,.08),0 0 18px rgba(0,255,65,.05)}
+.send-btn{
+  height:54px;background:rgba(0,255,65,.08);border:1px solid rgba(0,255,65,.34);color:var(--green);
+  font-family:inherit;font-size:12px;letter-spacing:3px;cursor:pointer
+}
+.send-btn:hover{background:rgba(0,255,65,.14);border-color:rgba(0,255,65,.6)}
+.empty,.loading{
+  display:flex;align-items:center;justify-content:center;height:100%;min-height:220px;color:rgba(0,255,65,.24);
+  font-size:12px;letter-spacing:3px;text-align:center;padding:20px
+}
+.toast{
+  position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(20px);z-index:10;background:rgba(0,10,0,.92);
+  border:1px solid rgba(0,255,65,.28);color:#b8ffcc;padding:10px 14px;font-size:11px;letter-spacing:2px;opacity:0;
+  transition:.25s ease;pointer-events:none
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.gate{
+  position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.84);display:none;align-items:center;justify-content:center;padding:20px
+}
+.gate.show{display:flex}
+.gate-box{
+  width:100%;max-width:420px;background:rgba(0,8,0,.96);border:1px solid rgba(0,255,65,.35);padding:22px;
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))
+}
+.gate-title{font-family:'Orbitron',monospace;font-size:18px;letter-spacing:3px;color:var(--green);margin-bottom:14px}
+.gate-text{font-size:11px;line-height:1.6;color:#2f8d45;margin-bottom:14px}
+.gate-input{
+  width:100%;height:48px;background:rgba(0,0,0,.45);border:1px solid rgba(0,255,65,.2);color:var(--green);
+  padding:0 14px;outline:none;font-family:inherit;margin-bottom:12px
+}
+.gate-btn{
+  width:100%;height:46px;background:rgba(0,255,65,.08);border:1px solid rgba(0,255,65,.34);color:var(--green);
+  font-family:inherit;letter-spacing:3px;cursor:pointer
+}
+.gate-btn:hover{background:rgba(0,255,65,.14)}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr;height:calc(100vh - 40px)}
+  .panel{display:none}
+  .chat{grid-template-rows:92px 1fr 86px}
+  .chat-top{align-items:flex-start;flex-direction:column;justify-content:center;padding:14px 16px}
+  .top-right{width:100%}.mini{flex:1}
+}
+@media (max-width:600px){
+  .page{padding:10px}
+  .chat-bottom{grid-template-columns:1fr}
+  .room-title{font-size:16px}
+  .msg{max-width:92%}
+}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="overlay"></div>
+<div class="h-line"></div>
+<div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div>
+<div class="sys sys-tl">SYS::ONLINE</div>
+<div class="sys sys-br">ENC::AES-256</div>
+
+<div class="page">
+  <div class="shell">
+    <aside class="panel">
+      <div class="logo-wrap">
+        <img src="anonimuz.jpg" alt="AnonimuZ icon" class="logo-image" id="logoImage">
+        <div class="logo-fallback" id="logoFallback">A</div>
+        <div class="logo-title">AnonimuZ</div>
+        <div class="logo-sub">SECURE · ANONYMOUS · ENCRYPTED</div>
+        <div class="logo-line"></div>
+      </div>
+
+      <div class="info-box"><div class="info-label">ROOM</div><div class="info-value" id="sidebarRoom">private-room</div></div>
+      <div class="info-box"><div class="info-label">NICK</div><div class="info-value" id="sidebarNick">ghost</div></div>
+      <div class="info-box"><div class="info-label">TYPE</div><div class="info-value" id="sidebarType">PRIVATE CHAT</div></div>
+
+      <button class="nav-btn" id="copyInviteBtn">КОПИРОВАТЬ ССЫЛКУ</button>
+      <button class="nav-btn" id="backBtn">НАЗАД НА ГЛАВНУЮ</button>
+
+      <div class="status"><div class="dot"></div>ONLINE · FIREBASE · ANON</div>
+    </aside>
+
+    <main class="chat">
+      <div class="chat-top">
+        <div>
+          <div class="room-title" id="roomTitle">PRIVATE-ROOM</div>
+          <div class="room-meta">ROOM ID: <span id="roomIdLabel">private-room</span> · USER: <span id="nickLabel">ghost</span></div>
+        </div>
+        <div class="top-right">
+          <button class="mini" id="copyTopBtn">COPY INVITE</button>
+          <button class="mini" id="leaveBtn">LEAVE</button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages">
+        <div class="loading" id="loadingState">ПОДКЛЮЧЕНИЕ К СЕРВЕРУ...</div>
+      </div>
+
+      <div class="chat-bottom">
+        <input class="chat-input" id="messageInput" type="text" placeholder="Введи сообщение..." maxlength="1000">
+        <button class="send-btn" id="sendBtn">ОТПРАВИТЬ</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="gate" id="gate">
+  <div class="gate-box">
+    <div class="gate-title">ЧАТ ЗАЩИЩЁН</div>
+    <div class="gate-text">Для входа нужен пароль комнаты.</div>
+    <input class="gate-input" id="gateInput" type="password" placeholder="Введи пароль">
+    <button class="gate-btn" id="gateBtn">ВОЙТИ</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">ССЫЛКА СКОПИРОВАНА</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
+import {
+  getDatabase,
+  ref,
+  push,
+  onChildAdded,
+  query,
+  orderByChild,
+  limitToLast
+} from "https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAeJonqPewz7jww12GUiZw4ppG4Zt-S9z0",
+  authDomain: "anonimuz-chat.firebaseapp.com",
+  databaseURL: "https://anonimuz-chat-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "anonimuz-chat",
+  storageBucket: "anonimuz-chat.firebasestorage.app",
+  messagingSenderId: "730811201452",
+  appId: "1:730811201452:web:c77de5a1c91cd3538dac09"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+const params = new URLSearchParams(location.search);
+const room = params.get('room') || 'general-chat';
+const nick = params.get('nick') || 'ghost';
+const customTitle = params.get('title');
+const locked = params.get('lock') === '1';
+const passEncoded = params.get('p') || '';
+const roomTitleText = customTitle || (room === 'general-chat' ? 'Общий чат' : room);
+
+const messagesEl = document.getElementById('messages');
+const inputEl = document.getElementById('messageInput');
+const toast = document.getElementById('toast');
+const gate = document.getElementById('gate');
+const sendBtn = document.getElementById('sendBtn');
+const loadingState = document.getElementById('loadingState');
+
+document.getElementById('sidebarRoom').textContent = roomTitleText;
+document.getElementById('sidebarNick').textContent = nick;
+document.getElementById('roomTitle').textContent = roomTitleText.toUpperCase();
+document.getElementById('roomIdLabel').textContent = room;
+document.getElementById('nickLabel').textContent = nick;
+document.getElementById('sidebarType').textContent = room === 'general-chat' ? 'PUBLIC CHAT' : (locked ? 'PRIVATE + PASSWORD' : 'PRIVATE CHAT');
+
+let currentUid = '';
+let authReady = false;
+let firstMessageArrived = false;
+
+function showToast(text){
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+function nowTime(){
+  return new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[s]));
+}
+
+function appendMessage(item){
+  if (loadingState) loadingState.remove();
+  const div = document.createElement('div');
+  div.className = 'msg' + (item.uid === currentUid ? ' self' : '');
+  div.innerHTML = `
+    <div class="msg-head">
+      <div class="msg-user">${escapeHtml(item.user || 'anon')}</div>
+      <div class="msg-time">${escapeHtml(item.time || '')}</div>
+    </div>
+    <div class="msg-text">${escapeHtml(item.text || '')}</div>
+    <div class="msg-status">${item.uid === currentUid ? 'ОТПРАВЛЕНО' : 'ПОЛУЧЕНО'}</div>
+  `;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  firstMessageArrived = true;
+}
+
+function showEmptyIfNeeded(){
+  if (!firstMessageArrived && !messagesEl.querySelector('.empty')) {
+    if (loadingState) loadingState.remove();
+    messagesEl.innerHTML = '<div class="empty">КОМНАТА ОТКРЫТА · СООБЩЕНИЙ ПОКА НЕТ</div>';
+  }
+}
+
+function decodePass(val){
+  try { return decodeURIComponent(escape(atob(val))); } catch { return ''; }
+}
+
+if (locked) {
+  gate.classList.add('show');
+  document.getElementById('gateBtn').addEventListener('click', () => {
+    const entered = document.getElementById('gateInput').value;
+    if (entered === decodePass(passEncoded)) {
+      gate.classList.remove('show');
+      showToast('ДОСТУП РАЗРЕШЁН');
+    } else {
+      showToast('НЕВЕРНЫЙ ПАРОЛЬ');
+    }
+  });
+  document.getElementById('gateInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('gateBtn').click();
+  });
+}
+
+const inviteUrl = new URL(location.href);
+inviteUrl.searchParams.delete('nick');
+const invite = inviteUrl.toString();
+
+async function copyInvite(){
+  try {
+    await navigator.clipboard.writeText(invite);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = invite;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  showToast('ССЫЛКА СКОПИРОВАНА');
+}
+
+document.getElementById('copyInviteBtn').addEventListener('click', copyInvite);
+document.getElementById('copyTopBtn').addEventListener('click', copyInvite);
+document.getElementById('backBtn').addEventListener('click', () => location.href = 'index.html');
+document.getElementById('leaveBtn').addEventListener('click', () => location.href = 'index.html');
+
+const logo = document.getElementById('logoImage');
+logo.addEventListener('error', () => {
+  logo.style.display = 'none';
+  document.getElementById('logoFallback').style.display = 'flex';
+});
+
+try {
+  const cred = await signInAnonymously(auth);
+  currentUid = cred.user.uid;
+  authReady = true;
+} catch (e) {
+  console.error(e);
+  showToast('ОШИБКА ВХОДА FIREBASE');
+}
+
+const roomRef = ref(db, `rooms/${room}/messages`);
+const roomQuery = query(roomRef, orderByChild('ts'), limitToLast(100));
+
+setTimeout(showEmptyIfNeeded, 2000);
+
+onChildAdded(roomQuery, (snapshot) => {
+  const item = snapshot.val();
+  appendMessage(item || {});
+});
+
+async function sendMessage(){
+  const text = inputEl.value.trim();
+  if (!text) return;
+  if (!authReady) {
+    showToast('СОЕДИНЕНИЕ ЕЩЁ НЕ ГОТОВО');
+    return;
+  }
+  if (locked && gate.classList.contains('show')) {
+    showToast('СНАЧАЛА ВВЕДИ ПАРОЛЬ');
+    return;
+  }
+
+  try {
+    await push(roomRef, {
+      user: nick,
+      text,
+      time: nowTime(),
+      ts: Date.now(),
+      uid: currentUid
+    });
+    inputEl.value = '';
+  } catch (e) {
+    console.error(e);
+    showToast('ОШИБКА ОТПРАВКИ');
+  }
+}
+
+sendBtn.addEventListener('click', sendMessage);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendMessage();
+});
+
+// matrix
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+const fs = 14;
+let W, H, cols, drops;
+
+function initMatrix(){
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+  cols = Math.floor(W / fs);
+  drops = Array.from({length: cols}, () => Math.random() * -(H / fs));
+}
+initMatrix();
+addEventListener('resize', initMatrix);
+
+function drawMatrix(){
+  ctx.fillStyle = 'rgba(0,0,0,0.045)';
+  ctx.fillRect(0,0,W,H);
+  ctx.font = fs + 'px Share Tech Mono';
+  for(let i=0;i<cols;i++){
+    const y = drops[i] * fs;
+    const r = Math.random();
+    ctx.fillStyle = r > 0.97 ? '#ffffff' : r > 0.6 ? '#00ff41' : '#005515';
+    ctx.fillText(Math.random() > 0.5 ? '1' : '0', i * fs, y);
+    if(y > H && Math.random() > 0.975) drops[i] = 0;
+    drops[i] += 0.45;
+  }
+}
+setInterval(drawMatrix, 40);
+</script>
+</body>
+</html>
